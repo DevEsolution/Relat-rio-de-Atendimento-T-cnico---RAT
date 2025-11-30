@@ -1,0 +1,221 @@
+<!-- index.html -->
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatório de Atendimento Técnico</title>
+
+    <!-- Link para o CSS na mesma pasta -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Inclusão da biblioteca para gerar PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <!-- Link para o JavaScript na mesma pasta -->
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <canvas id="matrix-canvas"></canvas>
+    <div class="container">
+        <header>
+            <h1>Relatório de Atendimento Técnico</h1>
+        </header>
+        
+        <div class="form-container">
+            <form id="reportForm" onsubmit="return false;">
+                <div class="form-section">
+                    <h2 class="section-title">Dados Gerais</h2>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cliente">Cliente:</label>
+                            <input type="text" id="cliente" name="cliente" required placeholder="Nome da empresa ou cliente">
+                        </div>
+                        <div class="form-group">
+                            <label for="codigoCliente">Código:</label>
+                            <input type="text" id="codigoCliente" name="codigoCliente" placeholder="Código ou ID do cliente">
+                        </div>
+                        <div class="form-group">
+                            <label for="numeroChamado">Número do Chamado:</label>
+                            <input type="text" id="numeroChamado" name="numeroChamado" placeholder="Número do chamado/OS">
+                        </div>
+                        <div class="form-group">
+                            <label for="data">Data:</label>
+                            <input type="date" id="data" name="data" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="horaInicio">Hora Início:</label>
+                            <input type="time" id="horaInicio" name="horaInicio">
+                        </div>
+                        <div class="form-group">
+                            <label for="horaFinal">Hora Final:</label>
+                            <input type="time" id="horaFinal" name="horaFinal">
+                        </div>
+                        <div class="form-group">
+                            <label for="tecnico">Técnico Responsável:</label>
+                            <input type="text" id="tecnico" name="tecnico" required placeholder="Seu nome">
+                        </div>
+                    </div>
+                    <div class="coordinates-section">
+                        <div class="form-group">
+                            <label>Coordenadas da Caixa de Atendimento (CE)</label>
+                            <div class="coordinate-capture">
+                                <input type="text" id="coordsCE" name="coordsCE" readonly placeholder="Clique no botão para capturar ->">
+                                <button type="button" id="getCoordsCEBtn" class="btn btn-secondary">Capturar</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Coordenadas do Local de Instalação (Cliente)</label>
+                            <div class="coordinate-capture">
+                                <input type="text" id="coordsCliente" name="coordsCliente" readonly placeholder="Clique no botão para capturar ->">
+                                <button type="button" id="getCoordsClienteBtn" class="btn btn-secondary">Capturar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Tipo de Serviço</h2>
+                    <div class="checkbox-group">
+                        <label><input type="radio" name="tipoServico" value="Instalacao FTTH"> Instalação FTTH</label>
+                        <label><input type="radio" name="tipoServico" value="Manutencao FTTH"> Manutenção FTTH</label>
+                        <label><input type="radio" name="tipoServico" value="Manutencao Backbone"> Manutenção Backbone</label>
+                    </div>
+                </div>
+
+                <!-- Seção de Vistoria -->
+                <div class="form-section">
+                    <h2 class="section-title">Vistoria e Planejamento</h2>
+                    <div class="form-group">
+                        <label for="horarioVistoria">Horário da Vistoria:</label>
+                        <input type="time" id="horarioVistoria" name="horarioVistoria">
+                    </div>
+                    <h3 class="subsection-title">Registro Fotográfico (Vistoria)</h3>
+                    <div class="photo-grid">
+                        <div class="photo-upload">
+                            <label for="fotoSinalCEVistoria">Nível de sinal CE:</label>
+                            <input type="file" id="fotoSinalCEVistoria" class="photo-input" accept="image/*">
+                            <img id="previewSinalCEVistoria" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoAncoragemVistoria">Ancoragem drop:</label>
+                            <input type="file" id="fotoAncoragemVistoria" class="photo-input" accept="image/*">
+                            <img id="previewAncoragemVistoria" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoSinalONUVistoria">Nível de sinal na ONU:</label>
+                            <input type="file" id="fotoSinalONUVistoria" class="photo-input" accept="image/*">
+                            <img id="previewSinalONUVistoria" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoEquipamentosVistoria">Instalação dos equipamentos:</label>
+                            <input type="file" id="fotoEquipamentosVistoria" class="photo-input" accept="image/*">
+                            <img id="previewEquipamentosVistoria" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Seção de Execução -->
+                <div class="form-section">
+                    <h2 class="section-title">Execução do Serviço</h2>
+                    <div class="form-group">
+                        <label for="horarioExecucao">Horário da Execução:</label>
+                        <input type="time" id="horarioExecucao" name="horarioExecucao">
+                    </div>
+                    <h3 class="subsection-title">Registro Fotográfico (Execução)</h3>
+                    <div class="photo-grid">
+                        <!-- Repetir a estrutura de upload de fotos -->
+                        <div class="photo-upload">
+                            <label for="fotoSinalCEExecucao">Nível de sinal CE:</label>
+                            <input type="file" id="fotoSinalCEExecucao" class="photo-input" accept="image/*">
+                            <img id="previewSinalCEExecucao" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoAncoragemExecucao">Ancoragem drop:</label>
+                            <input type="file" id="fotoAncoragemExecucao" class="photo-input" accept="image/*">
+                            <img id="previewAncoragemExecucao" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoSinalONUExecucao">Nível de sinal na ONU:</label>
+                            <input type="file" id="fotoSinalONUExecucao" class="photo-input" accept="image/*">
+                            <img id="previewSinalONUExecucao" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                        <div class="photo-upload">
+                            <label for="fotoEquipamentosExecucao">Instalação dos equipamentos:</label>
+                            <input type="file" id="fotoEquipamentosExecucao" class="photo-input" accept="image/*">
+                            <img id="previewEquipamentosExecucao" class="photo-preview" src="" alt="Prévia da imagem">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Equipamentos e Material Utilizado</h2>
+                    <div class="material-grid">
+                        <!-- Exemplo de um item, os outros seguem o mesmo padrão -->
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Cabo drop"> Cabo drop</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Conector fast APC"> Conector fast APC</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Conector fast IPC"> Conector fast IPC</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Tubete"> Tubete</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Fita Hellen"> Fita Hellen</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Pitao"> Pitão</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Bucha s6"> Bucha s6</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Parafuso"> Parafuso</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Caixa PTO"> Caixa PTO</label><input type="number" min="0" placeholder="Qtd"></div>
+                        <div class="material-item"><label><input type="checkbox" name="material" value="Cordão óptico"> Cordão óptico</label><input type="number" min="0" placeholder="Qtd"></div>
+                    </div>
+
+                    <h3 class="subsection-title">Equipamentos Ativos</h3>
+                    <div class="equipment-grid">
+                        <!-- Roteador -->
+                        <div class="equipment-item">
+                            <label for="serialRoteador">Serial Number (Roteador):</label>
+                            <input type="text" id="serialRoteador" name="serialRoteador" placeholder="Digite o S/N do Roteador">
+                            <div class="photo-upload">
+                                <label for="fotoRoteador">Foto da Etiqueta (Roteador):</label>
+                                <input type="file" id="fotoRoteador" class="photo-input" accept="image/*">
+                                <img id="previewRoteador" class="photo-preview" src="" alt="Prévia da etiqueta do Roteador">
+                            </div>
+                        </div>
+                        <!-- ONU -->
+                        <div class="equipment-item">
+                            <label for="serialONU">Serial Number (ONU):</label>
+                            <input type="text" id="serialONU" name="serialONU" placeholder="Digite o S/N da ONU">
+                            <div class="photo-upload">
+                                <label for="fotoONU">Foto da Etiqueta (ONU):</label>
+                                <input type="file" id="fotoONU" class="photo-input" accept="image/*">
+                                <img id="previewONU" class="photo-preview" src="" alt="Prévia da etiqueta da ONU">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Observações</h2>
+                    <textarea id="observacoes" name="observacoes" rows="8" placeholder="Descreva em detalhes o que foi feito, problemas encontrados, etc..."></textarea>
+                </div>
+
+                <div class="form-section">
+                    <h2 class="section-title">Finalizar Atendimento</h2>
+                    <div class="action-buttons">
+                        <button type="button" id="generatePdfBtn" class="btn btn-primary">Gerar (PDF)</button>
+                        <button type="button" id="activateOnuBtn" class="btn btn-activation">Ativar ONU (WhatsApp)</button>
+                        <button type="button" id="generateTxtBtn" class="btn btn-primary">Gerar (TXT)</button>
+                        <button type="button" id="sendWhatsAppBtn" class="btn btn-whatsapp" disabled>Enviar por WhatsApp</button>
+                        <button type="button" id="openEmailBtn" class="btn btn-secondary" disabled>Anexar e Enviar por Email</button>
+                    </div>
+                    <p id="emailHelpText" style="text-align: center; margin-top: 15px; display: none;">
+                        Relatório baixado! Agora você pode enviá-lo por WhatsApp ou anexá-lo em seu email.
+                    </p>
+                </div>
+            </form>
+        </div>
+    </div>
+    <footer>
+        <p>Desenvolvido por Valter Moraes</p>
+        <p>
+            Contato WhatsApp: <a href="https://wa.me/554789284337" target="_blank" rel="noopener noreferrer">55 47 8928-4337</a>
+        </p>
+    </footer>
+</body>
+</html>
