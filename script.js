@@ -5,7 +5,97 @@ document.addEventListener('DOMContentLoaded', () => {
     const today = new Date().toISOString().slice(0, 10);
     document.getElementById('data').value = today;
 
-    // Função para lidar com a pré-visualização de imagens
+    // --- NOVA ARQUITETURA DE GERAÇÃO DE ZIP ---
+
+    /**
+     * Mapeamento oficial de chaves de dados para nomes de arquivo legíveis.
+     * Conforme o guia de atualização.
+     */
+    const RAT_IMAGE_MAP = {
+        sinal_ce_vistoria: "Vistoria-Sinal-CE",
+        ancoragem_vistoria: "Vistoria-Ancoragem-Drop",
+        sinal_onu_vistoria: "Vistoria-Sinal-ONU",
+        equipamentos_vistoria: "Vistoria-Equipamentos-Instalados",
+        sinal_ce_execucao: "Execucao-Sinal-CE",
+        ancoragem_execucao: "Execucao-Ancoragem-Drop",
+        sinal_onu_execucao: "Execucao-Sinal-ONU",
+        equipamentos_execucao: "Execucao-Equipamentos-Instalados",
+        etiqueta_roteador: "Etiqueta-Roteador",
+        etiqueta_onu: "Etiqueta-ONU",
+    };
+
+    /**
+     * Converte um objeto File (de um input) para um Blob, que pode ser adicionado ao ZIP.
+     * @param {File} file O arquivo do input.
+     * @returns {Promise<Blob>}
+     */
+    function fileToBlob(file) {
+        return new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => fetch(reader.result).then(res => res.blob()).then(resolve);
+            reader.readAsDataURL(file);
+        });
+    }
+
+    /**
+     * Função principal que gera o pacote .zip com as imagens renomeadas e o relatório .txt.
+     */
+    async function gerarZipRAT() {
+        const loadingOverlay = document.getElementById('loading-overlay');
+        loadingOverlay.style.display = 'flex';
+
+        try {
+            const zip = new JSZip();
+            const cliente = document.getElementById('cliente').value || 'Cliente';
+            const data = document.getElementById('data').value || today;
+
+            // 1. Gera o arquivo de resumo .txt
+            const formData = getFormData();
+            const reportText = formatDataAsText(formData);
+            zip.file("RAT-Resumo.txt", reportText);
+
+            // 2. Adiciona as imagens renomeadas
+            const fileInputs = document.querySelectorAll("input[type='file'][data-rat-key]");
+
+            for (const input of fileInputs) {
+                if (input.files.length === 0) continue; // Pula se não houver arquivo
+
+                const file = input.files[0];
+                const key = input.dataset.ratKey;
+                const labelName = RAT_IMAGE_MAP[key] || key; // Usa a chave como fallback
+
+                const blob = await fileToBlob(file);
+                const extension = file.name.split('.').pop() || 'jpg';
+                const fileName = `${labelName}.${extension}`;
+
+                zip.file(fileName, blob, { binary: true });
+            }
+
+            // 3. Gera o blob do ZIP
+            const zipBlob = await zip.generateAsync({ type: "blob" });
+
+            // 4. Inicia o download
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(zipBlob);
+            link.download = `RAT_${cliente.replace(/ /g, '_')}_${data}.zip`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+        } catch (error) {
+            console.error("Erro ao gerar o arquivo ZIP:", error);
+            alert("Ocorreu um erro ao gerar o pacote. Verifique o console para mais detalhes.");
+        } finally {
+            loadingOverlay.style.display = 'none';
+        }
+    }
+
+    // --- FUNÇÕES DE SUPORTE E UTILITÁRIOS (mantidas e adaptadas) ---
+
+    /**
+     * Configura um input de arquivo para mostrar uma pré-visualização da imagem selecionada.
+     * A lógica de redimensionamento foi removida, pois a nova abordagem não requer mais.
+     */
     const setupImagePreview = (inputId, previewId) => {
         const input = document.getElementById(inputId);
         const preview = document.getElementById(previewId);
@@ -13,183 +103,123 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('change', (event) => {
             const file = event.target.files[0];
             if (file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    preview.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
+                preview.src = URL.createObjectURL(file);
+            } else {
+                preview.src = "";
             }
         });
     };
 
-    // Seleciona os elementos do DOM
-    const generatePdfBtn = document.getElementById('generatePdfBtn');
-    const generateTxtBtn = document.getElementById('generateTxtBtn');
-    const openEmailBtn = document.getElementById('openEmailBtn');
-    const sendWhatsAppBtn = document.getElementById('sendWhatsAppBtn');
-    const getCoordsCEBtn = document.getElementById('getCoordsCEBtn');
-    const getCoordsClienteBtn = document.getElementById('getCoordsClienteBtn');
-    const activateOnuBtn = document.getElementById('activateOnuBtn');
-    const emailHelpText = document.getElementById('emailHelpText');
-
-    // Função para coletar os dados do formulário
+    /**
+     * Coleta os dados de todos os campos do formulário para o resumo.
+     */
     const getFormData = () => {
-        const cliente = document.querySelector('#cliente')?.value || 'N/A';
-        const tecnico = document.querySelector('#tecnico')?.value || 'N/A';
-        const dataInput = document.querySelector('#data');
-        // Formata a data para o padrão brasileiro para exibição
-        const data = dataInput.value ? new Date(dataInput.value + 'T00:00:00').toLocaleDateString('pt-BR') : 'N/A';
-        const observacoes = document.querySelector('#observacoes')?.value || 'Nenhuma observação fornecida.';
-        const horaInicio = document.querySelector('#horaInicio')?.value || '';
-        const horaFinal = document.querySelector('#horaFinal')?.value || '';
-        const numeroChamado = document.querySelector('#numeroChamado')?.value || 'N/A';
-        const coordsCE = document.querySelector('#coordsCE')?.value || 'Não capturadas';
-        const coordsCliente = document.querySelector('#coordsCliente')?.value || 'Não capturadas';
-        const serialRoteador = document.querySelector('#serialRoteador')?.value || 'N/A';
-        const serialONU = document.querySelector('#serialONU')?.value || 'N/A';
-        const tipoServico = document.querySelector('input[name="tipoServico"]:checked')?.value || 'Não especificado';
+        const form = document.getElementById('reportForm');
+        const data = new FormData(form);
+
+        const formData = {
+            cliente: data.get('cliente') || 'N/A',
+            codigoCliente: data.get('codigoCliente') || 'N/A',
+            numeroChamado: data.get('numeroChamado') || 'N/A',
+            data: data.get('data') ? new Date(data.get('data') + 'T00:00:00').toLocaleDateString('pt-BR') : 'N/A',
+            horaInicio: data.get('horaInicio') || 'N/A',
+            horaFinal: data.get('horaFinal') || 'N/A',
+            tecnico: data.get('tecnico') || 'N/A',
+            coordsCE: data.get('coordsCE') || 'Não capturadas',
+            coordsCliente: data.get('coordsCliente') || 'Não capturadas',
+            tipoServico: data.get('tipoServico') || 'Não especificado',
+            horarioVistoria: data.get('horarioVistoria') || 'N/A',
+            horarioExecucao: data.get('horarioExecucao') || 'N/A',
+            serialRoteador: data.get('serialRoteador') || 'N/A',
+            serialONU: data.get('serialONU') || 'N/A',
+            observacoes: data.get('observacoes') || 'Nenhuma.',
+        };
 
         const materiais = [];
         document.querySelectorAll('.material-item').forEach(item => {
             const checkbox = item.querySelector('input[type="checkbox"]');
             const quantityInput = item.querySelector('input[type="number"]');
-            if (checkbox.checked && quantityInput.value > 0) {
+            if (checkbox && checkbox.checked && quantityInput && quantityInput.value > 0) {
                 materiais.push(`- ${checkbox.value}: ${quantityInput.value}`);
             }
         });
+        formData.materiais = materiais.length > 0 ? materiais.join('\n') : 'Nenhum material utilizado.';
 
-        return {
-            cliente,
-            tecnico,
-            data,
-            observacoes,
-            horaInicio,
-            horaFinal,
-            numeroChamado,
-            coordsCE,
-            coordsCliente,
-            serialRoteador,
-            serialONU,
-            tipoServico,
-            materiais: materiais.join('\n')
-        };
+        return formData;
     };
 
-    // Função para formatar os dados como texto simples
+    /**
+     * Formata os dados coletados em uma string de texto puro para o arquivo RAT.txt.
+     */
     const formatDataAsText = (data) => {
-        let reportText = `*Relatório de Atendimento Técnico*
+        return `Relatório de Atendimento Técnico
+=================================
+DADOS GERAIS
 ---------------------------------
-*Cliente:* ${data.cliente}
-*Nº Chamado:* ${data.numeroChamado}
-*Técnico:* ${data.tecnico}
-*Data:* ${data.data}
-*Horário:* ${data.horaInicio} às ${data.horaFinal}
-*Coords. Caixa:* ${data.coordsCE}
-*Coords. Cliente:* ${data.coordsCliente}
-*Tipo de Serviço:* ${data.tipoServico}
----------------------------------`;
+Cliente: ${data.cliente}
+Código: ${data.codigoCliente}
+Nº Chamado: ${data.numeroChamado}
+Data: ${data.data}
+Técnico: ${data.tecnico}
+Horário Atendimento: ${data.horaInicio} às ${data.horaFinal}
+Tipo de Serviço: ${data.tipoServico}
 
-        if (data.materiais) {
-            reportText += `\n\n*Equipamentos Ativos:*\n- Roteador S/N: ${data.serialRoteador}\n- ONU S/N: ${data.serialONU}`;
+Coordenadas Caixa: ${data.coordsCE}
+Coordenadas Cliente: ${data.coordsCliente}
+
+=================================
+VISTORIA E EXECUÇÃO
+---------------------------------
+Horário Vistoria: ${data.horarioVistoria}
+Horário Execução: ${data.horarioExecucao}
+
+=================================
+EQUIPAMENTOS E MATERIAIS
+---------------------------------
+Serial Roteador: ${data.serialRoteador}
+Serial ONU: ${data.serialONU}
+
+Materiais Utilizados:
+${data.materiais}
+
+=================================
+OBSERVAÇÕES
+---------------------------------
+${data.observacoes}
+`;
+    };
+    
+    // --- EVENT LISTENERS ---
+
+    // Associa o botão principal à nova função de gerar ZIP
+    document.getElementById('btnGerarRAT').addEventListener('click', gerarZipRAT);
+    
+    // Listeners para os botões de geolocalização (mantidos)
+    const getCoordsCEBtn = document.getElementById('getCoordsCEBtn');
+    const getCoordsClienteBtn = document.getElementById('getCoordsClienteBtn');
+
+    const getCoordinates = (targetInputId) => {
+        const targetInput = document.getElementById(targetInputId);
+        if (!navigator.geolocation) {
+            targetInput.value = 'Geolocalização não é suportada.';
+            return;
         }
-
-        if (data.materiais) {
-            reportText += `\n\n*Materiais Utilizados:*\n${data.materiais}`;
-        }
-
-        if (data.observacoes) {
-            reportText += `\n\n*Observações:*\n${data.observacoes}`;
-        }
-
-        return reportText;
+        targetInput.value = 'Capturando...';
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const lat = position.coords.latitude.toFixed(6);
+                const lon = position.coords.longitude.toFixed(6);
+                targetInput.value = `Lat: ${lat}, Lon: ${lon}`;
+            },
+            () => { targetInput.value = 'Não foi possível obter a localização.'; }
+        );
     };
 
-    // Função para habilitar o envio por email
-    const enableSharingSteps = () => {
-        openEmailBtn.disabled = false;
-        sendWhatsAppBtn.disabled = false;
-        emailHelpText.style.display = 'block';
-    };
+    getCoordsCEBtn.addEventListener('click', () => getCoordinates('coordsCE'));
+    getCoordsClienteBtn.addEventListener('click', () => getCoordinates('coordsCliente'));
 
-    // Adiciona o listener para o botão de gerar PDF
-    generatePdfBtn.addEventListener('click', () => {
-        const elementsToHide = document.querySelectorAll('.btn, .photo-input, #emailHelpText, .coordinate-capture .btn');
-        // Esconde os elementos que não devem aparecer no PDF
-        elementsToHide.forEach(el => el.style.visibility = 'hidden');
-
-        const reportContent = document.getElementById('reportForm'); // Elemento que será convertido para PDF
-        const options = {
-            margin: 1,
-            filename: `RAT_${document.getElementById('cliente').value.replace(/ /g, '_')}_${today}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
-            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
-        };
-
-        // Usa a biblioteca html2pdf para gerar o PDF e salvar
-        html2pdf().set(options).from(reportContent).save().finally(() => {
-            // O bloco .finally() garante que esta parte sempre será executada, com ou sem erro.
-            // Mostra os elementos novamente
-            elementsToHide.forEach(el => el.style.visibility = 'visible');
-            console.log('PDF gerado e baixado com sucesso!');
-            enableSharingSteps();
-        });
-    });
-
-    // Adiciona o listener para o botão de gerar TXT
-    generateTxtBtn.addEventListener('click', () => {
-        const data = getFormData();
-        const textContent = formatDataAsText(data);
-        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
-        const filename = `RAT_${document.getElementById('cliente').value.replace(/ /g, '_')}_${today}.txt`;
-
-        // Cria um link temporário para fazer o download do arquivo TXT
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        console.log('TXT gerado e baixado com sucesso!');
-        enableSharingSteps();
-    });
-
-    // Adiciona o listener para o botão de abrir email
-    openEmailBtn.addEventListener('click', () => {
-        const data = getFormData();
-        
-        // **IMPORTANTE**: Altere para o email de destino desejado
-        const emailTo = 'destinatario@exemplo.com'; 
-        const emailSubject = `Relatório de Atendimento Técnico - Cliente: ${data.cliente}`;
-        const emailBody = `
-Prezados,
-
-Segue em anexo o Relatório de Atendimento Técnico (RAT).
-
-Atenciosamente,
-${data.tecnico}
-        `;
-
-        // Cria o link mailto e abre o cliente de email padrão
-        const mailtoLink = `mailto:${emailTo}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-        window.location.href = mailtoLink;
-    });
-
-    // Adiciona o listener para o botão de enviar por WhatsApp
-    sendWhatsAppBtn.addEventListener('click', () => {
-        const data = getFormData();
-        const textContent = formatDataAsText(data);
-
-        // **IMPORTANTE**: Altere o número de WhatsApp de destino aqui.
-        // Formato: 55 (código do país) + DDD + número (sem espaços ou traços).
-        const whatsappNumber = '554789284337';
-        const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(textContent)}`;
-        window.open(whatsappUrl, '_blank');
-    });
-
-    // Adiciona o listener para o botão de ativar ONU
-    activateOnuBtn.addEventListener('click', () => {
+    // Listener para o botão de ativar ONU (mantido)
+    document.getElementById('activateOnuBtn').addEventListener('click', () => {
         const cliente = document.getElementById('cliente').value || 'N/A';
         const numeroChamado = document.getElementById('numeroChamado').value || 'N/A';
         const codigoCliente = document.getElementById('codigoCliente').value || 'N/A';
@@ -197,118 +227,20 @@ ${data.tecnico}
         const serialONU = document.getElementById('serialONU').value || 'N/A';
         const tecnico = document.getElementById('tecnico').value || 'Técnico';
 
-        const activationMessage = `*Solicitação de Provisionamento e Ativação*
----------------------------------
-*Cliente:* ${cliente}
-*Cód. Cliente:* ${codigoCliente}
-*Nº Chamado:* ${numeroChamado}
----------------------------------
-*S/N ONU:* ${serialONU}
-*S/N Roteador:* ${serialRoteador}
----------------------------------
+        const activationMessage = `*Solicitação de Provisionamento e Ativação*\n---------------------------------\n*Cliente:* ${cliente}\n*Cód. Cliente:* ${codigoCliente}\n*Nº Chamado:* ${numeroChamado}\n---------------------------------\n*S/N ONU:* ${serialONU}\n*S/N Roteador:* ${serialRoteador}\n---------------------------------\n\nPrezados,\n\nSolicito o provisionamento e a ativação do equipamento para o cliente referenciado.\n\nApós a ativação, por gentileza, confirmar e responder com as seguintes informações:\n1. Níveis de sinal (RX/TX) registrados no sistema.\n2. Status do link da porta LAN (100/1000 Mbps).\n3. Perfil de velocidade aplicado.\n\nAgradeço a colaboração.\n\nAtenciosamente,\n${tecnico}`;
 
-Prezados,
-
-Solicito o provisionamento e a ativação do equipamento para o cliente referenciado.
-
-Após a ativação, por gentileza, confirmar e responder com as seguintes informações:
-1. Níveis de sinal (RX/TX) registrados no sistema.
-2. Status do link da porta LAN (100/1000 Mbps).
-3. Perfil de velocidade aplicado.
-
-Agradeço a colaboração.
-
-Atenciosamente,
-${tecnico}`;
-
-        // **IMPORTANTE**: Altere o número de WhatsApp de destino aqui.
-        // Formato: 55 (código do país) + DDD + número (sem espaços ou traços).
-        const whatsappNumber = '554789284337';
+        // Altere o número de destino do WhatsApp aqui
+        const whatsappNumber = '55SEUDDDSEUNUMERO';
         const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(activationMessage)}`;
         window.open(whatsappUrl, '_blank');
     });
 
-    // Função para capturar coordenadas
-    const getCoordinates = (targetInputId) => {
-        const targetInput = document.getElementById(targetInputId);
-        if (!navigator.geolocation) {
-            targetInput.value = 'Geolocalização não é suportada pelo seu navegador.';
-            return;
-        }
-
-        targetInput.value = 'Capturando...';
-
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const lat = position.coords.latitude.toFixed(6);
-                const lon = position.coords.longitude.toFixed(6);
-                targetInput.value = `Lat: ${lat}, Lon: ${lon}`;
-            },
-            () => {
-                targetInput.value = 'Não foi possível obter a localização.';
-            }
-        );
-    };
-
-    getCoordsCEBtn.addEventListener('click', () => getCoordinates('coordsCE'));
-    getCoordsClienteBtn.addEventListener('click', () => getCoordinates('coordsCliente'));
+    // --- INICIALIZAÇÃO ---
 
     // Configura a pré-visualização para todas as imagens
-    // Vistoria
-    setupImagePreview('fotoSinalCEVistoria', 'previewSinalCEVistoria');
-    setupImagePreview('fotoAncoragemVistoria', 'previewAncoragemVistoria');
-    setupImagePreview('fotoSinalONUVistoria', 'previewSinalONUVistoria');
-    setupImagePreview('fotoEquipamentosVistoria', 'previewEquipamentosVistoria');
-
-    // Execução
-    setupImagePreview('fotoSinalCEExecucao', 'previewSinalCEExecucao');
-    setupImagePreview('fotoAncoragemExecucao', 'previewAncoragemExecucao');
-    setupImagePreview('fotoSinalONUExecucao', 'previewSinalONUExecucao');
-    setupImagePreview('fotoEquipamentosExecucao', 'previewEquipamentosExecucao');
-
-    // Equipamentos Ativos
-    setupImagePreview('fotoRoteador', 'previewRoteador');
-    setupImagePreview('fotoONU', 'previewONU');
-
-    // --- LÓGICA DA ANIMAÇÃO MATRIX ---
-    const canvas = document.getElementById('matrix-canvas');
-    const ctx = canvas.getContext('2d');
-
-    // Ajusta o tamanho do canvas para a tela inteira
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    // Caracteres Katakana, clássicos do Matrix
-    const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴッン';
-    const alphabet = katakana;
-    const fontSize = 16;
-    const columns = canvas.width / fontSize;
-
-    // Array para guardar a posição Y de cada "gota" de chuva em cada coluna
-    const rainDrops = [];
-    for (let x = 0; x < columns; x++) {
-        rainDrops[x] = 1;
-    }
-
-    const draw = () => {
-        // Fundo preto semi-transparente para criar o efeito de "rastro"
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--primary-accent').trim(); // Pega o verde do CSS
-        ctx.font = fontSize + 'px monospace';
-
-        for (let i = 0; i < rainDrops.length; i++) {
-            const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-            ctx.fillText(text, i * fontSize, rainDrops[i] * fontSize);
-
-            // Reseta a gota para o topo de forma aleatória para não ficar sincronizado
-            if (rainDrops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-                rainDrops[i] = 0;
-            }
-            rainDrops[i]++;
-        }
-    };
-
-    setInterval(draw, 33); // Executa a animação a ~30fps
+    const allPhotoInputs = document.querySelectorAll('.photo-input');
+    allPhotoInputs.forEach(input => {
+        const previewId = input.id.replace('foto', 'preview');
+        setupImagePreview(input.id, previewId);
+    });
 });
